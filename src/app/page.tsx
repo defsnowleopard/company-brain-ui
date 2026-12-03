@@ -1,449 +1,160 @@
-
 "use client";
 
-import { useState } from "react";
-import {
-  BrainCircuit,
-  LayoutDashboard,
-  Search,
-  Users,
-  Building2,
-  BookOpen,
-  Bot,
-  Workflow,
-  Plug,
-  Settings,
-  ChevronRight,
-  Database,
-  Activity,
-  FileText,
-  Menu,
-  X,
-} from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { Activity, AlertTriangle, ArrowUpRight, BookOpen, BrainCircuit, Building2, CalendarDays, CheckCircle2, ChevronRight, CircleDollarSign, Database, LayoutDashboard, Menu, MessageSquare, Plug, Search, Users, Workflow, X, Bot, Settings, Layers, ChartNoAxesCombined, ShieldCheck } from "lucide-react";
 
-const navigation = [
-  { name: "Overview", icon: LayoutDashboard },
-  { name: "Knowledge Explorer", icon: Search },
-  { name: "Clients", icon: Building2 },
-  { name: "People", icon: Users },
-  { name: "SOPs", icon: BookOpen },
-  { name: "AI Agents", icon: Bot },
-  { name: "Automations", icon: Workflow },
-  { name: "Integrations", icon: Plug },
-  { name: "Settings", icon: Settings },
+const tiers = [
+  { name: "Foundation", price: "$149–$299", description: "CRM access and support" },
+  { name: "Essentials", price: "$399–$699", description: "CRM, workflows and reporting" },
+  { name: "Growth", price: "$899–$1,499", description: "Custom automation and dashboards" },
+  { name: "Intelligence", price: "$1,999–$3,499", description: "AI assistants, search and advanced routing" },
+  { name: "Enterprise", price: "$4,000+", description: "Connected operations, integrations and SLAs" },
+] as const;
+type Tier = typeof tiers[number]["name"];
+type Client = { id: string; name: string; industry: string; tier: Tier; manager: string; mrr: number; spend: number; attributedRevenue: number | null; leads: number; bookings: number; targetRoas: number; daysSinceContact: number; overdueInvoice: boolean; manualFlag: boolean; trend: number[] };
+const initialClients: Client[] = [
+  {id:"demo-01",name:"Arbor & Oak Services",industry:"Tree Services",tier:"Growth",manager:"Manager A",mrr:1299,spend:3200,attributedRevenue:14400,leads:112,bookings:37,targetRoas:3,daysSinceContact:3,overdueInvoice:false,manualFlag:false,trend:[60,72,80,89,100,112]},
+  {id:"demo-02",name:"Summit Roofing",industry:"Roofing",tier:"Intelligence",manager:"Manager B",mrr:2499,spend:4600,attributedRevenue:6900,leads:75,bookings:12,targetRoas:3,daysSinceContact:18,overdueInvoice:true,manualFlag:false,trend:[115,103,95,87,80,75]},
+  {id:"demo-03",name:"Harbor Home Remodeling",industry:"Home Improvement",tier:"Enterprise",manager:"Manager A",mrr:4500,spend:6000,attributedRevenue:27000,leads:142,bookings:49,targetRoas:3,daysSinceContact:5,overdueInvoice:false,manualFlag:false,trend:[89,94,108,119,131,142]},
+  {id:"demo-04",name:"Evergreen Tree Care",industry:"Tree Services",tier:"Essentials",manager:"Manager C",mrr:599,spend:1800,attributedRevenue:3960,leads:44,bookings:9,targetRoas:3,daysSinceContact:8,overdueInvoice:false,manualFlag:false,trend:[35,40,47,51,48,44]},
+  {id:"demo-05",name:"Blue Ridge HVAC",industry:"HVAC",tier:"Growth",manager:"Manager B",mrr:999,spend:2400,attributedRevenue:9600,leads:83,bookings:26,targetRoas:3,daysSinceContact:4,overdueInvoice:false,manualFlag:false,trend:[42,53,61,69,75,83]},
+  {id:"demo-06",name:"Northfield Electric",industry:"Electrical",tier:"Foundation",manager:"Manager C",mrr:249,spend:0,attributedRevenue:null,leads:18,bookings:4,targetRoas:3,daysSinceContact:6,overdueInvoice:false,manualFlag:true,trend:[12,15,13,20,19,18]},
 ];
-
-const records = [
-  {
-    id: 1,
-    title: "GoHighLevel Client Onboarding",
-    type: "SOP",
-    description:
-      "Client account setup, tracking, permissions and onboarding workflows.",
-    tags: ["GHL", "Onboarding", "CRM"],
-  },
-  {
-    id: 2,
-    title: "Company Infrastructure",
-    type: "Project",
-    description:
-      "Connected systems, servers, agents and operational architecture.",
-    tags: ["DevOps", "Infrastructure"],
-  },
-  {
-    id: 3,
-    title: "Sales Objection Handling",
-    type: "SOP",
-    description:
-      "Sales qualification, objection handling and discovery procedures.",
-    tags: ["Sales", "Training"],
-  },
-  {
-    id: 4,
-    title: "Example Client Account",
-    type: "Company",
-    description:
-      "Client profile, performance metrics and account relationships.",
-    tags: ["Client", "Marketing"],
-  },
-  {
-    id: 5,
-    title: "Example Account Manager",
-    type: "Person",
-    description:
-      "Team member profile, responsibilities and client relationships.",
-    tags: ["Team", "Operations"],
-  },
-  {
-    id: 6,
-    title: "CRM Data Architecture",
-    type: "Concept",
-    description:
-      "Structured CRM endpoints, data indexing and integration strategy.",
-    tags: ["CRM", "Automation"],
-  },
+const navigation = [{name:"Overview",icon:LayoutDashboard},{name:"Clients",icon:Building2},{name:"Warning Center",icon:AlertTriangle},{name:"Service Tiers",icon:Layers},{name:"Knowledge Explorer",icon:Search},{name:"People",icon:Users},{name:"SOPs",icon:BookOpen},{name:"Automation Studio",icon:Workflow},{name:"AI Agents",icon:Bot},{name:"Integrations",icon:Plug},{name:"Settings",icon:Settings}] as const;
+type Page = typeof navigation[number]["name"];
+type Health = "Healthy" | "Watch" | "At risk" | "Critical";
+const healthOrder: Record<Health,number> = {Healthy:0,Watch:1,"At risk":2,Critical:3};
+const colors: Record<Health,string> = {Healthy:"text-emerald-300 bg-emerald-400/10 border-emerald-400/25",Watch:"text-amber-300 bg-amber-400/10 border-amber-400/25","At risk":"text-orange-300 bg-orange-400/10 border-orange-400/25",Critical:"text-rose-300 bg-rose-400/10 border-rose-400/25"};
+const money = (n:number) => new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(n);
+const percent = (n:number) => `${n.toFixed(1)}%`;
+const roas = (c:Client) => c.spend>0 && c.attributedRevenue!==null ? c.attributedRevenue/c.spend : null;
+function assess(c:Client): { health:Health; reasons:string[] } {
+  const reasons:string[]=[]; let severity=0;
+  const r=roas(c);
+  if(r===null){reasons.push("ROAS unavailable; verify attribution"); severity=Math.max(severity,1);}
+  else if(r<c.targetRoas){reasons.push(`ROAS ${r.toFixed(1)}x below ${c.targetRoas.toFixed(1)}x target`);severity=Math.max(severity,r<c.targetRoas*.6?2:1);}
+  if(c.daysSinceContact>=14){reasons.push(`${c.daysSinceContact} days since account-manager contact`);severity=Math.max(severity,2);}
+  else if(c.daysSinceContact>=7){reasons.push(`${c.daysSinceContact} days since account-manager contact`);severity=Math.max(severity,1);}
+  if(c.overdueInvoice){reasons.push("Overdue invoice");severity=Math.max(severity,2);}
+  if(c.manualFlag){reasons.push("Manually flagged for review");severity=Math.max(severity,2);}
+  if(reasons.length>=3 && severity>=2)severity=3;
+  return {health:(["Healthy","Watch","At risk","Critical"] as Health[])[severity],reasons};
+}
+function Panel({title,subtitle,children,action}:{title:string;subtitle?:string;children:ReactNode;action?:ReactNode}){return <section className="rounded-2xl border border-slate-800 bg-[#121d30] p-5 min-w-0"><div className="flex items-start justify-between gap-3 mb-5"><div><h3 className="font-semibold text-base text-slate-100">{title}</h3>{subtitle&&<p className="text-xs text-slate-400 mt-1">{subtitle}</p>}</div>{action}</div>{children}</section>}
+function Badge({health}:{health:Health}){return <span className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium ${colors[health]}`}>{health}</span>}
+function Metric({title,value,detail,icon}:{title:string;value:string;detail:string;icon:ReactNode}){return <div className="rounded-2xl border border-slate-800 bg-[#121d30] p-4"><div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-400">{title}<span className="text-blue-400">{icon}</span></div><div className="text-3xl font-semibold tracking-tight mt-3 tabular-nums">{value}</div><p className="mt-2 text-xs text-slate-400">{detail}</p></div>}
+const selectStyle="rounded-lg border border-slate-700 bg-[#101a2c] px-3 py-2 text-sm text-slate-200 outline-none focus:border-blue-400";
+const buttonStyle="rounded-lg bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 text-sm font-medium cursor-pointer";
+function Bars({items,format}:{items:{label:string;value:number}[];format:(n:number)=>string}){const max=Math.max(1,...items.map(i=>i.value));return <div className="space-y-4">{items.map(i=><div key={i.label}><div className="flex justify-between text-xs mb-1.5 gap-2"><span className="text-slate-300">{i.label}</span><span className="tabular-nums text-slate-200">{format(i.value)}</span></div><div className="h-2.5 rounded-full bg-slate-800 overflow-hidden"><div className="h-full rounded-full bg-blue-500" style={{width:`${i.value/max*100}%`}}/></div></div>)}</div>}
+function Trend({clients}:{clients:Client[]}){const vals=Array.from({length:6},(_,i)=>clients.reduce((s,c)=>s+c.trend[i],0));const max=Math.max(1,...vals);const ceiling=Math.max(10,Math.ceil(max/10)*10);const x=(i:number)=>42+i*86;const y=(v:number)=>170-v/ceiling*140;const points=vals.map((v,i)=>`${x(i)},${y(v)}`).join(" ");return <svg viewBox="0 0 500 208" role="img" aria-label={`Six month demo lead totals: ${vals.join(", ")}`} className="w-full h-auto"><defs><linearGradient id="leadFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#3b82f6" stopOpacity=".35"/><stop offset="100%" stopColor="#3b82f6" stopOpacity="0"/></linearGradient></defs>{[0,1,2,3,4].map(i=>{const value=ceiling*i/4;return <g key={i}><line x1="42" y1={y(value)} x2="472" y2={y(value)} stroke="#29374b" strokeDasharray="4 5"/><text x="34" y={y(value)+4} textAnchor="end" fill="#94a3b8" fontSize="10">{Math.round(value)}</text></g>})}<polygon points={`42,170 ${points} 472,170`} fill="url(#leadFill)"/><polyline points={points} fill="none" stroke="#60a5fa" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>{vals.map((v,i)=><g key={i}><circle cx={x(i)} cy={y(v)} r="4" fill="#93c5fd"><title>{`${v} leads`}</title></circle><text x={x(i)} y="192" fill="#94a3b8" fontSize="11" textAnchor="middle">{["Jun","Jul","Aug","Sep","Oct","Nov"][i]}</text></g>)}</svg>}
+function Warnings({clients,onSelect}:{clients:Client[];onSelect:(c:Client)=>void}){const flagged=clients.filter(c=>assess(c).health!=="Healthy").sort((a,b)=>healthOrder[assess(b).health]-healthOrder[assess(a).health]||b.mrr-a.mrr);return flagged.length?<div className="space-y-2">{flagged.map(c=>{const a=assess(c);return <button key={c.id} onClick={()=>onSelect(c)} className="block w-full text-left p-3 rounded-xl bg-slate-950/35 border border-slate-800 hover:border-slate-500 cursor-pointer"><div className="flex items-center justify-between gap-2"><span className="font-medium text-sm">{c.name}</span><Badge health={a.health}/></div><p className="text-xs text-slate-400 mt-2">{a.reasons.join(" • ")}</p><div className="flex justify-between mt-2 text-xs text-slate-400"><span>{c.manager}</span><span>{money(c.mrr)}/mo</span></div></button>})}</div>:<div className="text-sm text-slate-400 flex gap-2 items-center"><CheckCircle2 className="text-emerald-400" size={18}/>No warnings in this selection.</div>}
+const templates = [
+ {name:"New lead follow-up",trigger:"New lead",channel:"SMS",message:"Hi {{first_name}}, thanks for reaching out to {{business_name}}! Would you like to schedule a consultation? Reply STOP to opt out."},
+ {name:"Consultation booking",trigger:"Qualified lead",channel:"Booking link",message:"Hi {{first_name}}, you can choose a consultation time here: {{booking_link}}. Reply STOP to opt out."},
+ {name:"Appointment reminder",trigger:"24 hours before appointment",channel:"SMS",message:"Hi {{first_name}}, a reminder of your upcoming appointment with {{business_name}}. Reply if you need to reschedule. Reply STOP to opt out."},
+ {name:"Client health review",trigger:"Account flagged at risk",channel:"Internal review",message:"Review {{business_name}} with the account manager before approving any client outreach."},
 ];
-
-type KnowledgeRecord = (typeof records)[number];
-
-const categories = [
-  "All",
-  "Company",
-  "Person",
-  "SOP",
-  "Project",
-  "Concept",
-];
-
-export default function Home() {
-  const [activePage, setActivePage] = useState("Overview");
+function AutomationStudio({clients}:{clients:Client[]}){const [template,setTemplate]=useState(0);const [message,setMessage]=useState(templates[0].message);const [account,setAccount]=useState(clients[0]?.id||"");const [delay,setDelay]=useState("0");const [drafts,setDrafts]=useState<{name:string;client:string;message:string;delay:string}[]>([]);const [preview,setPreview]=useState(false);const client=clients.find(c=>c.id===account);const t=templates[template];const rendered=message.replace(/\{\{first_name\}\}/g,"Demo Contact").replace(/\{\{business_name\}\}/g,client?.name||"Example Business").replace(/\{\{booking_link\}\}/g,"[booking link not connected]");return <div className="grid xl:grid-cols-2 gap-5"><Panel title="Template library" subtitle="Select an automation to configure."><div className="space-y-3">{templates.map((x,i)=><button key={x.name} onClick={()=>{setTemplate(i);setMessage(x.message);setPreview(false)}} className={`w-full text-left border rounded-xl p-4 cursor-pointer ${i===template?"border-blue-500 bg-blue-500/10":"border-slate-700 hover:border-slate-500"}`}><div className="flex gap-3 items-center"><span className="text-blue-400">{x.channel==="Booking link"?<CalendarDays size={20}/>:x.channel==="Internal review"?<ShieldCheck size={20}/>:<MessageSquare size={20}/>}</span><div><div className="font-medium text-sm">{x.name}</div><div className="text-xs text-slate-400 mt-1">{x.trigger} · {x.channel}</div></div></div></button>)}</div><div className="mt-6 text-sm text-slate-400"><h4 className="font-medium text-slate-200 mb-2">Session drafts ({drafts.length})</h4>{drafts.map((d,i)=><div key={i} className="border-t border-slate-800 py-3"><div>{d.name} · {d.client}</div><p className="text-xs mt-1">Delay: {d.delay} min · {d.message}</p></div>)}{!drafts.length&&<p>No saved drafts yet.</p>}<p className="text-xs mt-3">Drafts reset when the page reloads or you leave this module.</p></div></Panel><Panel title="Workflow builder" subtitle="Draft only. No SMS, booking or external action is executed."><div className="space-y-4"><label className="block text-xs text-slate-400">Client account<select value={account} onChange={e=>{setAccount(e.target.value);setPreview(false)}} className={`${selectStyle} block w-full mt-2`}>{clients.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><div className="grid grid-cols-2 gap-3"><div className="rounded-lg border border-slate-700 p-3"><span className="text-xs text-slate-400">Trigger</span><p className="text-sm mt-1">{t.trigger}</p></div><label className="block text-xs text-slate-400">Additional delay (minutes)<input type="number" min="0" value={delay} onChange={e=>{setDelay(e.target.value);setPreview(false)}} className={`${selectStyle} block w-full mt-1`}/></label></div><label className="block text-xs text-slate-400">Message template<textarea rows={5} value={message} onChange={e=>{setMessage(e.target.value);setPreview(false)}} className={`${selectStyle} block w-full mt-2 resize-y`}/></label><div className="flex flex-wrap gap-2">{["first_name","business_name","booking_link"].map(v=><button key={v} onClick={()=>{setMessage(m=>`${m} {{${v}}}`);setPreview(false)}} className="border border-slate-700 rounded-md px-2 py-1 text-xs text-blue-300 cursor-pointer">+ {v}</button>)}</div><div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3 text-xs text-amber-200 space-y-1"><p className="font-semibold">Required before activation</p><p>Verified consent / DND, approved template, account scope, sending hours, deduplication and human approval. Booking also requires a live calendar and verified availability.</p></div><div className="flex gap-2 flex-wrap"><button onClick={()=>setPreview(true)} className={buttonStyle}>Preview workflow</button><button disabled={!client||!message.trim()||delay===""||!Number.isInteger(Number(delay))||Number(delay)<0} onClick={()=>{if(client)setDrafts(d=>[...d,{name:t.name,client:client.name,message,delay}])}} className="rounded-lg border border-slate-600 px-4 py-2 text-sm cursor-pointer disabled:opacity-40">Save session draft</button></div>{preview&&<div className="rounded-xl bg-slate-950/40 border border-slate-700 p-4 text-sm"><p className="text-blue-300 text-xs mb-2">SIMULATION · NOT SENT</p><p>{t.trigger} → {delay||0} min delay → eligibility checks → approval → {t.channel}</p><p className="mt-3 whitespace-pre-wrap text-slate-300">{rendered}</p></div>}</div></Panel></div>}
+type KnowledgeHit = { slug: string; title: string; chunk: string; source_id: string; provenance?: string; trust_tier?: string; evidence?: string };
+type ConnectionCheck = { state: "idle" | "checking" | "connected" | "error"; detail: string; checkedAt?: string };
+const initialCheck: ConnectionCheck = { state: "idle", detail: "Not tested in this session" };
+function isKnowledgeHit(value: unknown): value is KnowledgeHit {
+  if (!value || typeof value !== "object") return false;
+  const x = value as Record<string, unknown>;
+  return typeof x.slug === "string" && typeof x.title === "string" && typeof x.chunk === "string" && typeof x.source_id === "string";
+}
+async function searchGBrain(query: string) {
+  const response = await fetch("/api/gbrain/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query }), cache: "no-store", signal: AbortSignal.timeout(60000) });
+  const data = await response.json();
+  if (!response.ok || data.connected !== true || !Array.isArray(data.results)) throw new Error(typeof data.error === "string" ? data.error : "Knowledge service unavailable");
+  if (!data.results.every(isKnowledgeHit)) throw new Error("Unexpected knowledge response");
+  return { results: data.results as KnowledgeHit[], truncated: data.truncated === true, checkedAt: typeof data.lastChecked === "string" ? data.lastChecked : new Date().toISOString() };
+}
+function KnowledgeExplorer({ sop, connection, onCheck }: { sop: boolean; connection: ConnectionCheck; onCheck: (status: ConnectionCheck) => void }) {
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("All");
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [selected, setSelected] =
-    useState<KnowledgeRecord | null>(null);
-
-  const filteredRecords = records.filter((record) => {
-    const matchesQuery = [
-      record.title,
-      record.description,
-      record.type,
-      ...record.tags,
-    ]
-      .join(" ")
-      .toLowerCase()
-      .includes(query.toLowerCase());
-
-    const matchesCategory =
-      category === "All" || record.type === category;
-
-    return matchesQuery && matchesCategory;
-  });
-
-  function navigate(page: string) {
-    setActivePage(page);
-    setSelected(null);
-    setQuery("");
-
-    const pageCategories: Record<string, string> = {
-      Clients: "Company",
-      People: "Person",
-      SOPs: "SOP",
-    };
-
-    setCategory(pageCategories[page] || "All");
+  const [submitted, setSubmitted] = useState("");
+  const [hits, setHits] = useState<KnowledgeHit[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [truncated, setTruncated] = useState(false);
+  async function search(value: string) {
+    const q = value.trim();
+    if (!q || loading) return;
+    setLoading(true); setError(""); setHits([]); setSubmitted(q); setTruncated(false);
+    onCheck({ state: "checking", detail: "Searching Team GBrain" });
+    try {
+      const result = await searchGBrain(q);
+      setHits(result.results); setTruncated(result.truncated);
+      onCheck({ state: "connected", detail: `${result.results.length} passages returned`, checkedAt: result.checkedAt });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Knowledge search failed";
+      setError(message); onCheck({ state: "error", detail: message, checkedAt: new Date().toISOString() });
+    } finally { setLoading(false); }
   }
-
-  const isKnowledgePage = [
-    "Overview",
-    "Knowledge Explorer",
-    "Clients",
-    "People",
-    "SOPs",
-  ].includes(activePage);
-
-  return (
-    <div className="min-h-screen bg-[#0b1120] text-slate-100 flex">
-      {/* Sidebar */}
-      {sidebarOpen && (
-        <aside className="w-60 shrink-0 min-h-screen bg-[#101a2d] border-r border-slate-800 p-4">
-          <div className="flex items-center gap-3 mb-10">
-            <div className="bg-blue-600 rounded-xl p-2">
-              <BrainCircuit size={26} />
-            </div>
-            <div>
-              <h1 className="font-bold text-lg">
-                Company Brain
-              </h1>
-              <p className="text-xs tracking-widest text-slate-400">
-                INCREASE ROAS
-              </p>
-            </div>
-          </div>
-
-          <p className="text-xs text-slate-500 uppercase tracking-widest mb-3">
-            Workspace
-          </p>
-
-          <nav className="space-y-1">
-            {navigation.map(({ name, icon: Icon }) => (
-              <button
-                key={name}
-                onClick={() => navigate(name)}
-                className={`flex items-center gap-3 w-full p-3 rounded-lg text-sm text-left transition cursor-pointer ${
-                  activePage === name
-                    ? "bg-blue-600/20 text-blue-400"
-                    : "text-slate-400 hover:bg-slate-800 hover:text-white"
-                }`}
-              >
-                <Icon size={19} />
-                {name}
-              </button>
-            ))}
-          </nav>
-
-          <div className="mt-12 rounded-xl border border-slate-700 p-4">
-            <div className="flex items-center gap-2 text-sm">
-              <span className="h-2 w-2 rounded-full bg-blue-400" />
-              Development mode
-            </div>
-            <p className="text-xs text-slate-500 mt-2">
-              Local prototype
-            </p>
-          </div>
-        </aside>
-      )}
-
-      {/* Main workspace */}
-      <main className="flex-1 min-w-0">
-        <header className="flex items-center justify-between border-b border-slate-800 p-5">
-          <div className="flex items-center gap-4">
-            <button
-              aria-label="Toggle sidebar"
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="text-slate-400 hover:text-white cursor-pointer"
-            >
-              <Menu size={22} />
-            </button>
-
-            <span className="text-sm text-slate-400">
-              Workspace
-            </span>
-
-            <ChevronRight size={15} />
-
-            <span className="text-sm">{activePage}</span>
-          </div>
-
-          <span className="rounded-full border border-slate-700 px-3 py-1 text-xs text-blue-400">
-            DEMO MODE
-          </span>
-        </header>
-
-        <div className="p-6 md:p-8 max-w-7xl mx-auto">
-          <h2 className="text-3xl font-bold tracking-tight">
-            {activePage === "Overview"
-              ? "Your business, connected."
-              : activePage}
-          </h2>
-
-          <p className="text-slate-400 mt-2 mb-8">
-            Your central workspace for company knowledge,
-            intelligence and operations.
-          </p>
-
-          {/* Dashboard statistics */}
-          {activePage === "Overview" && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-              {[
-                {
-                  title: "Indexed Knowledge",
-                  value: "2,693",
-                  icon: Database,
-                  detail: "November 19 repository report",
-                },
-                {
-                  title: "Source Documents",
-                  value: "4,035",
-                  icon: FileText,
-                  detail: "November 17 repository report",
-                },
-                {
-                  title: "Brain Health",
-                  value: "97/100",
-                  icon: Activity,
-                  detail: "November 17 repository report",
-                },
-              ].map(({ title, value, icon: Icon, detail }) => (
-                <div
-                  key={title}
-                  className="bg-[#131f33] border border-slate-800 rounded-xl p-5"
-                >
-                  <div className="flex justify-between items-center">
-                    <p className="text-sm text-slate-400">
-                      {title}
-                    </p>
-                    <Icon
-                      size={20}
-                      className="text-blue-400"
-                    />
-                  </div>
-                  <p className="text-3xl font-bold mt-3">
-                    {value}
-                  </p>
-                  <p className="text-xs text-slate-500 mt-2">
-                    {detail}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Knowledge explorer */}
-          {isKnowledgePage ? (
-            <>
-              <h3 className="text-xl font-semibold mb-4">
-                Knowledge Explorer
-              </h3>
-
-              <div className="flex items-center gap-3 bg-[#131f33] border border-slate-700 rounded-xl p-4">
-                <Search
-                  size={22}
-                  className="text-blue-400 shrink-0"
-                />
-                <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search clients, people, procedures, projects..."
-                  className="bg-transparent outline-none w-full text-sm placeholder:text-slate-500"
-                />
-                {query && (
-                  <button
-                    aria-label="Clear search"
-                    onClick={() => setQuery("")}
-                    className="cursor-pointer"
-                  >
-                    <X size={18} />
-                  </button>
-                )}
-              </div>
-
-              {/* Category filters */}
-              <div className="flex flex-wrap gap-2 my-5">
-                {categories.map((item) => (
-                  <button
-                    key={item}
-                    onClick={() => setCategory(item)}
-                    className={`px-4 py-2 rounded-lg text-xs font-medium border cursor-pointer transition ${
-                      category === item
-                        ? "bg-blue-600 border-blue-500 text-white"
-                        : "bg-slate-900 border-slate-700 text-slate-400 hover:text-white"
-                    }`}
-                  >
-                    {item}
-                  </button>
-                ))}
-              </div>
-
-              <p className="text-xs text-slate-500 mb-4">
-                {filteredRecords.length} matching demo records
-              </p>
-
-              {/* Results */}
-              <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-                {filteredRecords.map((record) => (
-                  <button
-                    key={record.id}
-                    onClick={() => setSelected(record)}
-                    className="text-left rounded-xl border border-slate-800 bg-[#131f33] p-5 hover:border-blue-500 transition cursor-pointer"
-                  >
-                    <div className="flex justify-between items-center">
-                      <span className="text-xs font-medium text-blue-400 uppercase tracking-wider">
-                        {record.type}
-                      </span>
-                      <ChevronRight
-                        size={18}
-                        className="text-slate-500"
-                      />
-                    </div>
-
-                    <h4 className="text-lg font-semibold mt-3">
-                      {record.title}
-                    </h4>
-
-                    <p className="text-sm text-slate-400 mt-2">
-                      {record.description}
-                    </p>
-
-                    <div className="flex flex-wrap gap-2 mt-4">
-                      {record.tags.map((tag) => (
-                        <span
-                          key={tag}
-                          className="px-2 py-1 rounded-md bg-slate-800 text-xs text-slate-400"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                  </button>
-                ))}
-              </div>
-
-              {filteredRecords.length === 0 && (
-                <div className="p-10 text-center text-slate-500">
-                  No matching knowledge records.
-                </div>
-              )}
-            </>
-          ) : (
-            <div className="bg-[#131f33] border border-slate-800 rounded-xl p-8">
-              <h3 className="text-xl font-semibold">
-                {activePage}
-              </h3>
-              <p className="text-slate-400 mt-3">
-                This module is ready for future development.
-                No live services are connected yet.
-              </p>
-            </div>
-          )}
-        </div>
-      </main>
-
-      {/* Record detail panel */}
-      {selected && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex justify-end">
-          <section className="w-full max-w-md bg-[#131f33] border-l border-slate-700 p-6 overflow-y-auto">
-            <div className="flex justify-between items-center mb-8">
-              <span className="text-xs uppercase tracking-widest text-blue-400">
-                Knowledge Record
-              </span>
-              <button
-                aria-label="Close record"
-                onClick={() => setSelected(null)}
-                className="text-slate-400 hover:text-white cursor-pointer"
-              >
-                <X />
-              </button>
-            </div>
-
-            <span className="text-sm text-blue-400">
-              {selected.type}
-            </span>
-
-            <h2 className="text-2xl font-bold mt-2">
-              {selected.title}
-            </h2>
-
-            <p className="text-slate-400 mt-4">
-              {selected.description}
-            </p>
-
-            <div className="border-t border-slate-700 mt-8 pt-6">
-              <h3 className="font-semibold mb-3">Tags</h3>
-              <div className="flex flex-wrap gap-2">
-                {selected.tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="bg-slate-800 rounded-lg px-3 py-1 text-xs"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <div className="border-t border-slate-700 mt-8 pt-6">
-              <h3 className="font-semibold mb-3">
-                Related Knowledge
-              </h3>
-              <p className="text-sm text-slate-500">
-                Relationships, source citations and timelines
-                will populate after our GBrain integration.
-              </p>
-            </div>
-          </section>
-        </div>
-      )}
-    </div>
-  );
+  function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); void search(query); }
+  const documents = new Set(hits.map(hit => `${hit.source_id}:${hit.slug}`)).size;
+  return <div className="space-y-4">
+    <Panel title={sop ? "Search operational playbooks" : "Live knowledge search"} subtitle="Internal Team GBrain · read-only retrieval · no generated answers or external actions">
+      <div className="flex flex-wrap items-center gap-2 mb-4 text-xs" aria-live="polite"><span className={connection.state === "connected" ? "text-emerald-300" : connection.state === "error" ? "text-rose-300" : "text-slate-400"}>{connection.state === "connected" ? "● Team GBrain connected" : connection.state === "checking" ? "Checking connection…" : connection.state === "error" ? "Connection or search error" : "Search to verify connection"}</span>{connection.checkedAt && <span className="text-slate-500">Last checked {new Date(connection.checkedAt).toLocaleString()}</span>}</div>
+      <form onSubmit={submit} className="flex flex-wrap gap-2 items-center">
+        <div className="relative flex-1 min-w-[220px]"><Search size={16} className="absolute left-3 top-3 text-slate-400"/><input aria-label="Search Team GBrain" value={query} maxLength={500} onChange={e=>setQuery(e.target.value)} placeholder="Search company procedures, policies and knowledge…" className={`${selectStyle} w-full pl-9`} /></div>
+        <button type="submit" disabled={loading || !query.trim()} className={`${buttonStyle} disabled:opacity-50 disabled:cursor-not-allowed`}>{loading ? "Searching…" : "Search"}</button>
+      </form>
+      <div className="flex flex-wrap gap-2 mt-4">{["client onboarding SOP", "customer service standards", "lead qualification", "quality assurance"].map(example=><button key={example} disabled={loading} onClick={()=>{setQuery(example);void search(example)}} className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-blue-300 hover:border-blue-500 cursor-pointer disabled:opacity-50">{example}</button>)}</div>
+      <p className="text-xs text-slate-500 mt-4">Results are retrieved passages, not verified evidence of completed work. Treat them as internal reference material.</p>
+    </Panel>
+    {loading && <Panel title="Searching Team GBrain"><p role="status" className="text-sm text-slate-400">Retrieving relevant company knowledge…</p></Panel>}
+    {error && <Panel title="Search unavailable"><p role="alert" className="text-sm text-rose-300">{error}</p><p className="text-xs text-slate-400 mt-2">Check the local API route and credentials, then retry. No demo content has been substituted.</p></Panel>}
+    {!loading && !error && submitted && <Panel title="Search results" subtitle={`${hits.length} passages · ${documents} distinct documents · Query: ${submitted}`}>
+      {truncated && <p className="text-xs text-amber-300 mb-3">Some results were omitted by the upstream retrieval budget.</p>}
+      {!hits.length ? <div className="rounded-xl border border-slate-700 p-4 text-sm text-slate-300"><p>Connected, but no matching passages were returned.</p><p className="text-xs text-slate-400 mt-2">Try a different query. If known SOPs remain missing, verify source filtering in the server-side search route.</p></div> : <div className="space-y-3">{hits.map((hit,i)=><details key={`${hit.source_id}:${hit.slug}:${i}`} className="rounded-xl border border-slate-700 bg-slate-950/25 p-4"><summary className="cursor-pointer"><span className="font-semibold text-slate-100">{hit.title}</span><span className="block text-xs text-slate-400 mt-2">{hit.trust_tier || "Trust not specified"} · {hit.evidence || "Relevance not specified"}</span><span className="block text-sm text-slate-300 mt-3 whitespace-pre-wrap">{hit.chunk.slice(0,240)}{hit.chunk.length>240?"…":""}</span><span className="block text-xs text-blue-300 mt-2">Expand passage</span></summary><div className="mt-4 pt-4 border-t border-slate-700"><pre className="whitespace-pre-wrap break-words font-sans text-sm text-slate-300 leading-relaxed">{hit.chunk}</pre><p className="text-xs text-slate-400 mt-4 break-all">Source: {hit.source_id} / {hit.provenance || hit.slug}</p></div></details>)}</div>}
+    </Panel>}
+  </div>;
+}
+function IntegrationRegistry({ knowledge, paperclip, onKnowledge, onPaperclip }: {knowledge: ConnectionCheck; paperclip: ConnectionCheck; onKnowledge: (s:ConnectionCheck)=>void; onPaperclip:(s:ConnectionCheck)=>void}) {
+  async function checkKnowledge() {
+    onKnowledge({state:"checking",detail:"Testing read-only retrieval"});
+    try { const result=await searchGBrain("client onboarding SOP"); onKnowledge({state:"connected",detail:`Read-only search succeeded · ${result.results.length} passages`,checkedAt:result.checkedAt}); }
+    catch(err){onKnowledge({state:"error",detail:err instanceof Error?err.message:"Knowledge test failed",checkedAt:new Date().toISOString()});}
+  }
+  async function checkPaperclip() {
+    onPaperclip({state:"checking",detail:"Testing staging dashboard"});
+    try {
+      const response=await fetch("/api/paperclip/dashboard",{cache:"no-store",signal:AbortSignal.timeout(20000)});
+      const data=await response.json();
+      if(!response.ok||data.connected!==true)throw new Error(typeof data.error==="string"?data.error:typeof data.upstreamStatus==="number"?`Upstream HTTP ${data.upstreamStatus}`:"Paperclip unavailable");
+      onPaperclip({state:"connected",detail:"Staging dashboard request succeeded",checkedAt:typeof data.lastChecked==="string"?data.lastChecked:new Date().toISOString()});
+    }catch(err){onPaperclip({state:"error",detail:err instanceof Error?err.message:"Paperclip test failed",checkedAt:new Date().toISOString()});}
+  }
+  const services=[{name:"Team GBrain MCP",detail:"Read-only knowledge retrieval",status:knowledge,check:checkKnowledge},{name:"Paperclip",detail:"Staging operations and task status",status:paperclip,check:checkPaperclip},{name:"GoHighLevel gateway",detail:"CRM and sales · test account planned"},{name:"Hermes",detail:"Agent capabilities and approved tasks"},{name:"Elostirion website & Academy",detail:"Lead generation and employee training"},{name:"Google Drive",detail:"Source documents"},{name:"Watchdog",detail:"System health"}];
+  return <Panel title="Connection registry" subtitle="On-demand local API checks. Results represent the last request, not continuous monitoring."><div className="space-y-3">{services.map(i=><div key={i.name} className="flex flex-wrap justify-between gap-3 border border-slate-700 rounded-xl p-4"><div className="min-w-0 flex-1"><div className="font-medium">{i.name}</div><p className="text-xs text-slate-400 mt-1">{i.detail}</p>{i.status&&<><p className="text-xs text-slate-400 mt-2 break-words">{i.status.detail}</p>{i.status.checkedAt&&<p className="text-xs text-slate-500 mt-1">Checked {new Date(i.status.checkedAt).toLocaleString()}</p>}</>}</div><div className="flex items-center gap-3"><span className={`text-xs whitespace-nowrap ${i.status?.state==="connected"?"text-emerald-300":i.status?.state==="error"?"text-amber-300":"text-slate-400"}`}>{i.status?.state==="connected"?"Connected":i.status?.state==="checking"?"Checking…":i.status?.state==="error"?"Not ready":"Not tested"}</span>{i.check&&<button disabled={i.status?.state==="checking"} onClick={()=>void i.check?.()} className="rounded-lg border border-slate-600 px-3 py-2 text-xs cursor-pointer disabled:opacity-50">Test connection</button>}</div></div>)}</div></Panel>;
+}
+export default function Home(){
+  const [page,setPage]=useState<Page>("Overview");const [sidebar,setSidebar]=useState(true);const [clients,setClients]=useState(initialClients);const [industry,setIndustry]=useState("All");const [tier,setTier]=useState("All");const [health,setHealth]=useState("All");const [query,setQuery]=useState("");const [sort,setSort]=useState("Risk");const [selected,setSelected]=useState<string|null>(null);const [knowledgeCheck,setKnowledgeCheck]=useState<ConnectionCheck>(initialCheck);const [paperclipCheck,setPaperclipCheck]=useState<ConnectionCheck>(initialCheck);
+  const selectedClient=clients.find(c=>c.id===selected);const industries=[...new Set(clients.map(c=>c.industry))].sort();
+  const visible=clients.filter(c=>(industry==="All"||industry===c.industry)&&(tier==="All"||tier===c.tier)&&(health==="All"||health===assess(c).health)&&(!query||[c.name,c.industry,c.manager,c.tier].join(" ").toLowerCase().includes(query.toLowerCase()))).sort((a,b)=>sort==="Industry"?a.industry.localeCompare(b.industry)||a.name.localeCompare(b.name):sort==="Revenue"?b.mrr-a.mrr:sort==="Name"?a.name.localeCompare(b.name):healthOrder[assess(b).health]-healthOrder[assess(a).health]||b.mrr-a.mrr);
+  const sum=(key:"mrr"|"leads"|"bookings")=>visible.reduce((s,c)=>s+c[key],0);const leads=sum("leads"),bookings=sum("bookings");const risk=visible.filter(c=>healthOrder[assess(c).health]>=2);const attributed=visible.filter(c=>roas(c)!==null);const totalSpend=attributed.reduce((s,c)=>s+c.spend,0);const portfolioRoas=totalSpend?attributed.reduce((s,c)=>s+(c.attributedRevenue??0),0)/totalSpend:null;
+  function reset(){setIndustry("All");setTier("All");setHealth("All");setQuery("");setSort("Risk")}
+  function navigate(p:Page){setPage(p);reset();setSelected(null)}
+  const open=(c:Client)=>setSelected(c.id);const businessPage=["Overview","Clients","Warning Center"].includes(page);
+  const overview=page==="Overview";
+  return <div className="min-h-screen flex bg-[#0b1220] text-slate-100">
+    {sidebar&&<aside className="w-56 shrink-0 bg-[#101a2b] border-r border-slate-800 p-4 min-h-screen hidden md:block"><div className="flex gap-3 items-center mb-10"><span className="bg-blue-600 p-2 rounded-xl"><BrainCircuit size={26}/></span><div><div className="font-bold tracking-tight">Increase ROAS</div><div className="text-[10px] text-slate-400 tracking-widest uppercase">Command center</div></div></div><p className="text-[10px] uppercase tracking-widest text-slate-500 mb-3">Workspace</p><nav className="space-y-1">{navigation.map(({name,icon:Icon})=><button key={name} onClick={()=>navigate(name)} className={`flex items-center gap-3 rounded-lg p-2.5 w-full text-sm text-left cursor-pointer ${name===page?"bg-blue-600/20 text-blue-300":"text-slate-400 hover:bg-slate-800 hover:text-white"}`}><Icon size={17}/>{name}{name==="Warning Center"&&<span className="ml-auto text-orange-300 text-xs">{clients.filter(c=>healthOrder[assess(c).health]>=2).length}</span>}</button>)}</nav><div className="mt-10 p-3 rounded-xl border border-slate-700 text-xs text-slate-400"><div className="flex gap-2 items-center text-slate-200"><span className="w-2 h-2 rounded-full bg-blue-400"/>Local prototype</div><p className="mt-2">Client and financial metrics are fictional. Knowledge can be retrieved live.</p></div></aside>}
+    <main className="flex-1 min-w-0"><header className="flex items-center justify-between gap-2 border-b border-slate-800 px-5 py-4"><div className="flex items-center gap-3 text-sm"><button className="hidden md:block cursor-pointer text-slate-400" aria-label="Toggle sidebar" onClick={()=>setSidebar(!sidebar)}><Menu size={20}/></button><span className="hidden md:inline text-slate-400">Workspace</span><ChevronRight className="hidden md:inline text-slate-500" size={14}/><select aria-label="Navigate" className="md:hidden bg-slate-900 text-sm" value={page} onChange={e=>navigate(e.target.value as Page)}>{navigation.map(n=><option key={n.name}>{n.name}</option>)}</select><span className="hidden md:inline">{page}</span></div><span className="text-xs text-blue-300 border border-blue-400/25 rounded-full px-3 py-1">LOCAL DEV · MIXED DATA</span></header>
+    <div className="max-w-[1600px] mx-auto p-4 sm:p-7 space-y-6"><div><p className="uppercase tracking-[.2em] text-xs text-blue-400 mb-2">Increase ROAS / {overview?"Executive intelligence":page}</p><h1 className="text-3xl font-semibold tracking-tight">{overview?"Business overview":page}</h1><p className="text-sm text-slate-400 mt-2">{overview?"Monitor agency revenue, client performance and account health in one place.":page==="Clients"?"Compare client accounts by industry, service tier and performance.":page==="Warning Center"?"Review accounts that need attention and understand why.":page==="Service Tiers"?"Proposed packages and illustrative revenue distribution.":page==="Automation Studio"?"Design reusable SMS and booking workflows before connecting live systems.":"Company Brain workspace."}</p></div>
+    {businessPage&&<div className="flex flex-wrap gap-2 items-center"><div className="relative grow min-w-[180px] max-w-sm"><Search size={16} className="absolute left-3 top-2.5 text-slate-400"/><input aria-label="Search clients" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search accounts..." className={`${selectStyle} w-full pl-9`}/></div><select aria-label="Industry" value={industry} onChange={e=>setIndustry(e.target.value)} className={selectStyle}><option value="All">All industries</option>{industries.map(i=><option key={i}>{i}</option>)}</select><select aria-label="Service tier" value={tier} onChange={e=>setTier(e.target.value)} className={selectStyle}><option value="All">All tiers</option>{tiers.map(t=><option key={t.name}>{t.name}</option>)}</select><select aria-label="Account health" value={health} onChange={e=>setHealth(e.target.value)} className={selectStyle}><option value="All">All health statuses</option>{Object.keys(healthOrder).map(h=><option key={h}>{h}</option>)}</select><button className="text-xs text-slate-400 hover:text-white cursor-pointer px-2" onClick={reset}>Reset</button><span className="text-xs text-slate-400 ml-auto">{visible.length} demo accounts</span></div>}
+    {overview&&<><div className="grid grid-cols-2 xl:grid-cols-4 gap-3"><Metric title="Monthly recurring revenue" value={money(sum("mrr"))} detail="Agency service fees · selected accounts" icon={<CircleDollarSign size={19}/>}/><Metric title="Portfolio ROAS" value={portfolioRoas===null?"N/A":`${portfolioRoas.toFixed(2)}x`} detail={`${attributed.length} accounts with attribution`} icon={<ChartNoAxesCombined size={19}/>}/><Metric title="Lead → booking rate" value={leads?percent(bookings/leads*100):"N/A"} detail={`${bookings} bookings / ${leads} leads`} icon={<CalendarDays size={19}/>}/><Metric title="Monthly revenue at risk" value={money(risk.reduce((s,c)=>s+c.mrr,0))} detail={`${risk.length} critical or at-risk accounts`} icon={<AlertTriangle size={19}/>}/></div><div className="grid xl:grid-cols-[1.5fr_1fr] gap-4"><Panel title="Lead volume" subtitle="Six illustrative monthly totals · June–November 2026"><Trend clients={visible}/></Panel><Panel title="Warning panel" subtitle="Highest severity first · demo rules" action={<button className="text-xs text-blue-300 cursor-pointer whitespace-nowrap" onClick={()=>setPage("Warning Center")}>View all <ArrowUpRight size={12} className="inline"/></button>}><Warnings clients={visible} onSelect={open}/></Panel></div><div className="grid lg:grid-cols-2 gap-4"><Panel title="Revenue by industry" subtitle="Monthly recurring service fees"><Bars items={industries.map(i=>({label:i,value:visible.filter(c=>c.industry===i).reduce((s,c)=>s+c.mrr,0)}))} format={money}/></Panel><Panel title="Revenue by service tier" subtitle="Actual illustrative fees, not package midpoints"><Bars items={tiers.map(t=>({label:t.name,value:visible.filter(c=>c.tier===t.name).reduce((s,c)=>s+c.mrr,0)}))} format={money}/></Panel></div></>}
+    {page==="Warning Center"&&<><div className="grid grid-cols-2 lg:grid-cols-4 gap-3">{(["Critical","At risk","Watch","Healthy"] as Health[]).map(h=><button key={h} onClick={()=>setHealth(health===h?"All":h)} className="text-left rounded-xl border border-slate-800 bg-[#121d30] p-4 cursor-pointer"><Badge health={h}/><p className="text-2xl mt-3 font-semibold">{clients.filter(c=>(industry==="All"||c.industry===industry)&&(tier==="All"||c.tier===tier)&&(!query||[c.name,c.industry,c.manager,c.tier].join(" ").toLowerCase().includes(query.toLowerCase()))&&assess(c).health===h).length}</p></button>)}</div><Panel title="Review queue" subtitle="Select a record to review risk reasons and set a manual flag."><Warnings clients={visible} onSelect={open}/></Panel><Panel title="Proposed risk rules" subtitle="Not validated by Increase ROAS; configurable in a later version."><p className="text-sm text-slate-300 leading-relaxed">Watch: below-target or unavailable ROAS, or 7+ days without account-manager contact. At risk: ROAS below 60% of target, 14+ days without contact, an overdue invoice, or a manual flag. Critical: at least three warning reasons including an at-risk signal. Missing attribution is a data-quality warning, not proof of poor performance.</p></Panel></>}
+    {(overview||page==="Clients")&&<Panel title={overview?"Client portfolio":"Client accounts"} subtitle="Illustrative monthly metrics · select a client for details" action={<select aria-label="Sort accounts" className={selectStyle} value={sort} onChange={e=>setSort(e.target.value)}>{["Risk","Industry","Revenue","Name"].map(x=><option key={x} value={x}>Sort: {x}</option>)}</select>}><div className="overflow-x-auto"><table className="w-full min-w-[780px] text-left text-sm"><thead className="text-xs text-slate-400 border-b border-slate-700"><tr>{["Account","Industry","Tier","MRR","ROAS","Leads","Bookings","Health"].map(h=><th key={h} className="py-3 pr-4 font-medium">{h}</th>)}</tr></thead><tbody>{visible.map(c=><tr key={c.id} className="border-b border-slate-800/80 hover:bg-slate-800/30"><td className="py-4 pr-4"><button onClick={()=>open(c)} className="text-left font-medium hover:text-blue-300 cursor-pointer">{c.name}</button><p className="text-xs text-slate-500 mt-1">{c.manager}</p></td><td className="pr-4 text-slate-300">{c.industry}</td><td className="pr-4 text-slate-300">{c.tier}</td><td className="pr-4 tabular-nums">{money(c.mrr)}</td><td className="pr-4 tabular-nums">{roas(c)?.toFixed(1)??"N/A"}{roas(c)!==null?"x":""}</td><td className="pr-4 tabular-nums">{c.leads}</td><td className="pr-4 tabular-nums">{c.bookings}</td><td><Badge health={assess(c).health}/></td></tr>)}</tbody></table>{!visible.length&&<p className="text-sm text-slate-400 py-6">No accounts match these filters.</p>}</div></Panel>}
+    {page==="Service Tiers"&&<><div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">{tiers.map((t,i)=>{const members=clients.filter(c=>c.tier===t.name);return <Panel key={t.name} title={`${String(i+1).padStart(2,"0")} · ${t.name}`} subtitle={t.description}><p className="text-2xl font-semibold">{t.price}<span className="text-xs font-normal text-slate-400"> /mo proposed</span></p><div className="my-4 border-t border-slate-700 pt-4 text-sm text-slate-300"><p>{members.length} demo accounts</p><p className="mt-1">{money(members.reduce((s,c)=>s+c.mrr,0))} demo MRR</p></div><button className={buttonStyle} onClick={()=>{navigate("Clients");setTier(t.name)}}>View accounts</button></Panel>})}</div><p className="text-xs text-slate-400">Package prices are proposals, not validated contracts. Risk status is independent of tier.</p></>}
+    {(page==="Knowledge Explorer"||page==="SOPs")&&<KnowledgeExplorer key={page} sop={page==="SOPs"} connection={knowledgeCheck} onCheck={setKnowledgeCheck}/>}
+    {page==="Automation Studio"&&<AutomationStudio clients={clients}/>}
+    {page==="Integrations"&&<IntegrationRegistry knowledge={knowledgeCheck} paperclip={paperclipCheck} onKnowledge={setKnowledgeCheck} onPaperclip={setPaperclipCheck}/>}
+    {page==="People"&&<Panel title="Account ownership" subtitle="Demo account managers"><Bars items={[...new Set(clients.map(c=>c.manager))].map(m=>({label:m,value:clients.filter(c=>c.manager===m).length}))} format={String}/></Panel>}
+    {page==="AI Agents"&&<Panel title="Agent directory" subtitle="Names and roles from the previously reviewed architecture; no live status."><div className="space-y-3">{["Javar · Lead agent","Javante · Video editor","Ads checker · Campaign review","Research · Research worker","Droid · Infrastructure mechanic"].map(a=><div key={a} className="flex justify-between border border-slate-700 rounded-lg p-3 text-sm"><span>{a}</span><span className="text-slate-400">Not connected</span></div>)}</div></Panel>}
+    {page==="Settings"&&<Panel title="Development environment"><p className="text-sm text-slate-300">Local development prototype with server-side integration routes. No application login or production authorization has been implemented. Keep the server bound to localhost. Manual flags reset when the page reloads.</p></Panel>}
+    {overview&&<div className="flex items-center gap-2 text-xs text-slate-500"><Database size={15}/> Business metrics remain demo data · see Integrations for live service checks.</div>}
+    </div></main>
+    {selectedClient&&<div className="fixed inset-0 z-50 flex justify-end bg-black/60" onClick={()=>{setSelected(null)}}><section role="dialog" aria-modal="true" aria-label="Record details" onClick={e=>e.stopPropagation()} className="w-full max-w-xl bg-[#121d30] border-l border-slate-700 p-6 overflow-y-auto"><div className="flex justify-between items-center mb-7"><span className="text-xs uppercase tracking-widest text-blue-300">Client dashboard</span><button aria-label="Close details" onClick={()=>{setSelected(null)}} className="cursor-pointer"><X size={22}/></button></div>{selectedClient&&<><div className="flex gap-3 items-center flex-wrap"><h2 className="text-2xl font-semibold">{selectedClient.name}</h2><Badge health={assess(selectedClient).health}/></div><p className="text-sm text-slate-400 mt-2">{selectedClient.industry} · {selectedClient.tier} · {selectedClient.manager}</p><div className="grid grid-cols-2 gap-3 my-5"><Metric title="Agency MRR" value={money(selectedClient.mrr)} detail="Monthly service fee" icon={<CircleDollarSign size={16}/>}/><Metric title="ROAS" value={roas(selectedClient)===null?"N/A":`${roas(selectedClient)!.toFixed(1)}x`} detail={`Target ${selectedClient.targetRoas}x`} icon={<Activity size={16}/>}/><Metric title="Leads" value={String(selectedClient.leads)} detail="Demo period" icon={<Users size={16}/>}/><Metric title="Bookings" value={String(selectedClient.bookings)} detail="Demo period" icon={<CalendarDays size={16}/>}/></div><Panel title="Monthly lead trend"><Trend clients={[selectedClient]}/></Panel><div className="mt-5"><Panel title="Account health"><div className="space-y-2 text-sm text-slate-300">{assess(selectedClient).reasons.length?assess(selectedClient).reasons.map(r=><p key={r}>• {r}</p>):<p>No warnings from demo rules.</p>}</div><label className="flex items-center gap-2 mt-5 text-sm"><input type="checkbox" className="accent-blue-500" checked={selectedClient.manualFlag} onChange={e=>setClients(old=>old.map(c=>c.id===selectedClient.id?{...c,manualFlag:e.target.checked}:c))}/> Manually flag for account review</label><p className="text-xs text-slate-400 mt-2">Session only; removing a manual flag does not clear other risk signals.</p></Panel></div><div className="mt-5"><Panel title="Service package"><label className="text-xs text-slate-400">Change demo service tier<select className={`${selectStyle} block w-full mt-2`} value={selectedClient.tier} onChange={e=>setClients(old=>old.map(c=>c.id===selectedClient.id?{...c,tier:e.target.value as Tier}:c))}>{tiers.map(t=><option key={t.name}>{t.name}</option>)}</select></label><p className="text-xs text-slate-400 mt-2">Changing the tier does not change contracted fees. Session only.</p></Panel></div></>}</section></div>}
+  </div>
 }
