@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
+import TaskBoard from "./task-board";
 import { Activity, AlertTriangle, ArrowUpRight, BookOpen, BrainCircuit, Building2, CalendarDays, CheckCircle2, ChevronRight, CircleDollarSign, Database, LayoutDashboard, Menu, MessageSquare, Plug, Search, Users, Workflow, X, Bot, Settings, Layers, ChartNoAxesCombined, ShieldCheck } from "lucide-react";
 
 const tiers = [
@@ -20,7 +21,7 @@ const initialClients: Client[] = [
   {id:"demo-05",name:"Blue Ridge HVAC",industry:"HVAC",tier:"Growth",manager:"Manager B",mrr:999,spend:2400,attributedRevenue:9600,leads:83,bookings:26,targetRoas:3,daysSinceContact:4,overdueInvoice:false,manualFlag:false,trend:[42,53,61,69,75,83]},
   {id:"demo-06",name:"Northfield Electric",industry:"Electrical",tier:"Foundation",manager:"Manager C",mrr:249,spend:0,attributedRevenue:null,leads:18,bookings:4,targetRoas:3,daysSinceContact:6,overdueInvoice:false,manualFlag:true,trend:[12,15,13,20,19,18]},
 ];
-const navigation = [{name:"Overview",icon:LayoutDashboard},{name:"Clients",icon:Building2},{name:"Warning Center",icon:AlertTriangle},{name:"Service Tiers",icon:Layers},{name:"Knowledge Explorer",icon:Search},{name:"People",icon:Users},{name:"SOPs",icon:BookOpen},{name:"Automation Studio",icon:Workflow},{name:"AI Agents",icon:Bot},{name:"Integrations",icon:Plug},{name:"Settings",icon:Settings}] as const;
+const navigation = [{name:"Overview",icon:LayoutDashboard},{name:"Clients",icon:Building2},{name:"Warning Center",icon:AlertTriangle},{name:"Service Tiers",icon:Layers},{name:"Knowledge Explorer",icon:Search},{name:"People",icon:Users},{name:"SOPs",icon:BookOpen},{name:"Automation Studio",icon:Workflow},{name:"Tasks & Workstreams",icon:Workflow},{name:"AI Agents",icon:Bot},{name:"Integrations",icon:Plug},{name:"Settings",icon:Settings}] as const;
 type Page = typeof navigation[number]["name"];
 type Health = "Healthy" | "Watch" | "At risk" | "Critical";
 const healthOrder: Record<Health,number> = {Healthy:0,Watch:1,"At risk":2,Critical:3};
@@ -112,6 +113,16 @@ function KnowledgeExplorer({ sop, connection, onCheck }: { sop: boolean; connect
   </div>;
 }
 function IntegrationRegistry({ knowledge, paperclip, onKnowledge, onPaperclip }: {knowledge: ConnectionCheck; paperclip: ConnectionCheck; onKnowledge: (s:ConnectionCheck)=>void; onPaperclip:(s:ConnectionCheck)=>void}) {
+  const [ghlCheck, setGhlCheck] = useState<ConnectionCheck>(initialCheck);
+  async function checkGhl() {
+    setGhlCheck({state:"checking",detail:"Checking test account and pipeline read access"});
+    try {
+      const response = await fetch("/api/ghl/health", {cache:"no-store",signal:AbortSignal.timeout(40000)});
+      const data = await response.json();
+      if (!response.ok || data.connected !== true) throw new Error(typeof data.error === "string" ? data.error : "GHL connection failed");
+      setGhlCheck({state:"connected",detail:`${data.location} · ${typeof data.errorCount === "number" ? `${data.errorCount} health errors` : "Health error count not reported"} · ${data.flagCount} health flags · Outbound ${data.outboundAllowed ? "allowed" : "disabled"} · Pipeline read: ${data.pipelineRead}`,checkedAt:data.lastChecked});
+    } catch (err) { setGhlCheck({state:"error",detail:err instanceof Error ? err.message : "GHL test failed",checkedAt:new Date().toISOString()}); }
+  }
   async function checkKnowledge() {
     onKnowledge({state:"checking",detail:"Testing read-only retrieval"});
     try { const result=await searchGBrain("client onboarding SOP"); onKnowledge({state:"connected",detail:`Read-only search succeeded · ${result.results.length} passages`,checkedAt:result.checkedAt}); }
@@ -126,9 +137,87 @@ function IntegrationRegistry({ knowledge, paperclip, onKnowledge, onPaperclip }:
       onPaperclip({state:"connected",detail:"Staging dashboard request succeeded",checkedAt:typeof data.lastChecked==="string"?data.lastChecked:new Date().toISOString()});
     }catch(err){onPaperclip({state:"error",detail:err instanceof Error?err.message:"Paperclip test failed",checkedAt:new Date().toISOString()});}
   }
-  const services=[{name:"Team GBrain MCP",detail:"Read-only knowledge retrieval",status:knowledge,check:checkKnowledge},{name:"Paperclip",detail:"Staging operations and task status",status:paperclip,check:checkPaperclip},{name:"GoHighLevel gateway",detail:"CRM and sales · test account planned"},{name:"Hermes",detail:"Agent capabilities and approved tasks"},{name:"Elostirion website & Academy",detail:"Lead generation and employee training"},{name:"Google Drive",detail:"Source documents"},{name:"Watchdog",detail:"System health"}];
+  const services=[{name:"Team GBrain MCP",detail:"Read-only knowledge retrieval",status:knowledge,check:checkKnowledge},{name:"Paperclip",detail:"Staging operations and task status",status:paperclip,check:checkPaperclip},{name:"GoHighLevel gateway",detail:"AI Agent Test Account · read-only connection check · no CRM writes",status:ghlCheck,check:checkGhl},{name:"Hermes",detail:"Agent capabilities and approved tasks"},{name:"Elostirion website & Academy",detail:"Lead generation and employee training"},{name:"Google Drive",detail:"Source documents"},{name:"Watchdog",detail:"System health"}];
   return <Panel title="Connection registry" subtitle="On-demand local API checks. Results represent the last request, not continuous monitoring."><div className="space-y-3">{services.map(i=><div key={i.name} className="flex flex-wrap justify-between gap-3 border border-slate-700 rounded-xl p-4"><div className="min-w-0 flex-1"><div className="font-medium">{i.name}</div><p className="text-xs text-slate-400 mt-1">{i.detail}</p>{i.status&&<><p className="text-xs text-slate-400 mt-2 break-words">{i.status.detail}</p>{i.status.checkedAt&&<p className="text-xs text-slate-500 mt-1">Checked {new Date(i.status.checkedAt).toLocaleString()}</p>}</>}</div><div className="flex items-center gap-3"><span className={`text-xs whitespace-nowrap ${i.status?.state==="connected"?"text-emerald-300":i.status?.state==="error"?"text-amber-300":"text-slate-400"}`}>{i.status?.state==="connected"?"Connected":i.status?.state==="checking"?"Checking…":i.status?.state==="error"?"Not ready":"Not tested"}</span>{i.check&&<button disabled={i.status?.state==="checking"} onClick={()=>void i.check?.()} className="rounded-lg border border-slate-600 px-3 py-2 text-xs cursor-pointer disabled:opacity-50">Test connection</button>}</div></div>)}</div></Panel>;
 }
+type WorkforceAgent = {id:string;name:string;role:string;title?:string|null;status:string};
+type WorkforceTask = {id:string;title:string;identifier?:string|null;status:string;priority:string;assigneeAgentId?:string|null;assignedToHuman:boolean};
+type WorkforceData = {connected:true;lastChecked:string;agents:WorkforceAgent[];tasks:WorkforceTask[];dashboard:{agents:{active:number;running:number;paused:number;error:number};tasks:{open:number;inProgress:number;blocked:number;done:number};costs:{monthSpendCents:number;monthBudgetCents:number};pendingApprovals:number}};
+function Workforce({onCheck}:{onCheck:(status:ConnectionCheck)=>void}) {
+  const [data,setData]=useState<WorkforceData|null>(null);
+  const [loading,setLoading]=useState(false);
+  const [error,setError]=useState("");
+  const [query,setQuery]=useState("");
+  const [status,setStatus]=useState("All");
+  const [assignment,setAssignment]=useState<{ready:boolean;agent?:{id:string;name:string};message:string}|null>(null);
+  const [assigning,setAssigning]=useState(false);
+  async function checkAssignment(){
+    if(assigning)return;
+    setAssigning(true);setAssignment(null);
+    try {
+      const r=await fetch("/api/paperclip/assign-demo",{cache:"no-store",signal:AbortSignal.timeout(20000)});
+      const result=await r.json().catch(()=>null);
+      const message=typeof result?.message==="string"?result.message:typeof result?.error==="string"?result.error:"Unexpected assignment API response.";
+      if(!r.ok){setAssignment({ready:false,message:`HTTP ${r.status}: ${message}`});return;}
+      if(result?.ready===true&&typeof result.agent?.id==="string"&&typeof result.agent?.name==="string") setAssignment({ready:true,agent:{id:result.agent.id,name:result.agent.name},message});
+      else setAssignment({ready:false,message});
+    }catch{setAssignment({ready:false,message:"Assignment check failed or timed out. Verify the local server and try again."});}finally{setAssigning(false);}
+  }
+  async function assignDemo(){
+    if(assigning||!assignment?.ready||!assignment.agent)return;
+    if(!window.confirm(`Assign ELO-1 to ${assignment.agent.name} while keeping it in backlog? No execution will be requested.`))return;
+    setAssigning(true);
+    try{const r=await fetch("/api/paperclip/assign-demo",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirm:true,agentId:assignment.agent.id})});const result=await r.json();setAssignment({ready:false,message:result.verified===true?result.message:result.error??"Assignment unconfirmed; check Paperclip."});await refresh();}
+    catch{setAssignment({ready:false,message:"Assignment outcome uncertain. Inspect Paperclip before retrying."});}finally{setAssigning(false);}
+  }
+  async function refresh(){
+    if(loading)return;
+    setLoading(true);setError("");setData(null);
+    onCheck({state:"checking",detail:"Reading staging workforce and issues"});
+    try {
+      const response=await fetch("/api/paperclip/workforce",{cache:"no-store",signal:AbortSignal.timeout(25000)});
+      const result=await response.json();
+      if(!response.ok||result.connected!==true||!Array.isArray(result.agents)||!Array.isArray(result.tasks)||!result.dashboard)throw new Error(typeof result.error==="string"?result.error:"Workforce data unavailable");
+      setData(result as WorkforceData);
+      onCheck({state:"connected",detail:`Staging workforce: ${result.agents.length} agents, ${result.tasks.length} visible tasks`,checkedAt:result.lastChecked});
+    }catch(err){const message=err instanceof Error?err.message:"Workforce request failed";setError(message);onCheck({state:"error",detail:message,checkedAt:new Date().toISOString()});}
+    finally{setLoading(false);}
+  }
+  const stats=data?.dashboard;
+  const statuses=[...new Set(data?.tasks.map(t=>t.status)??[])].sort();
+  const tasks=data?.tasks.filter(t=>(status==="All"||t.status===status)&&`${t.title} ${t.identifier??""} ${t.priority}`.toLowerCase().includes(query.toLowerCase()))??[];
+  const dollars=(cents:number)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(cents/100);
+  return <div className="space-y-5">
+    <Panel title="Workforce command center" subtitle="Elostirion · Paperclip staging · Controlled demo assignment · No agent activation or task creation" action={<button disabled={loading} onClick={refresh} className={`${buttonStyle} disabled:opacity-50`}>{loading?"Loading…":data?"Refresh data":"Load live data"}</button>}>
+      <div aria-live="polite" className="text-sm text-slate-300">{loading?"Retrieving agents, tasks and dashboard metrics…":error?<span role="alert" className="text-rose-300">{error}</span>:data?<><span className="text-emerald-300">● Staging connected</span><span className="text-slate-400 ml-3">Checked {new Date(data.lastChecked).toLocaleString()}</span></>:"Load the current staging snapshot. No sample records are substituted for live results."}</div>
+      <p className="mt-2 text-xs text-slate-400">Only records visible to the configured staging identity are shown. GHL customer service tasks are a separate, not-yet-connected source; they are not counted here. No production or client CRM data is queried.</p>
+    </Panel>
+    <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+      <Metric title="Registered agents" value={data?String(data.agents.length):"—"} detail="Visible agent records" icon={<Bot size={19}/>}/>
+      <Metric title="Running agents" value={stats?String(stats.agents.running):"—"} detail="Paperclip dashboard" icon={<Activity size={19}/>}/>
+      <Metric title="Open tasks" value={stats?String(stats.tasks.open):"—"} detail="Paperclip dashboard" icon={<Workflow size={19}/>}/>
+      <Metric title="Pending approvals" value={stats?String(stats.pendingApprovals):"—"} detail="Paperclip dashboard" icon={<ShieldCheck size={19}/>}/>
+      <Metric title="In progress" value={stats?String(stats.tasks.inProgress):"—"} detail="Paperclip dashboard" icon={<Activity size={19}/>}/>
+      <Metric title="Blocked tasks" value={stats?String(stats.tasks.blocked):"—"} detail="Paperclip dashboard" icon={<AlertTriangle size={19}/>}/>
+      <Metric title="Completed tasks" value={stats?String(stats.tasks.done):"—"} detail="Paperclip dashboard" icon={<CheckCircle2 size={19}/>}/>
+      <Metric title="Monthly AI spend" value={stats?dollars(stats.costs.monthSpendCents):"—"} detail={stats?`Budget ${dollars(stats.costs.monthBudgetCents)}`:"Paperclip dashboard"} icon={<CircleDollarSign size={19}/>}/>
+    </div>
+    <Panel title="AI agent directory" subtitle="Actual names, roles and reported statuses; runtime configuration is not exposed.">
+      {!data?<p className="text-sm text-slate-400">Load live data to view the roster.</p>:!data.agents.length?<p className="text-sm text-slate-400">No agents visible in this staging organization.</p>:<div className="grid md:grid-cols-2 gap-3">{data.agents.map(a=><div key={a.id} className="rounded-xl border border-slate-700 p-4 flex items-start gap-3"><Bot size={23} className="text-blue-400 shrink-0"/><div className="min-w-0 flex-1"><p className="font-semibold break-words">{a.name}</p><p className="text-xs text-slate-400 mt-1">{a.title||a.role}</p></div><span className="rounded-full border border-slate-600 px-2 py-1 text-xs break-words">{a.status}</span></div>)}</div>}
+    </Panel>
+    <Panel title="Paperclip task inventory" subtitle="Live staging issues only · read-only; excludes GHL customer service tasks.">
+      <div className="flex flex-wrap gap-2 mb-4"><input aria-label="Search tasks" placeholder="Search title, ID or priority…" className={`${selectStyle} flex-1 min-w-[160px]`} value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Task status" className={selectStyle} value={status} onChange={e=>setStatus(e.target.value)}><option value="All">All statuses</option>{statuses.map(s=><option key={s}>{s}</option>)}</select></div>
+      {!data?<p className="text-sm text-slate-400">Load live data to view tasks.</p>:!data.tasks.length?<p className="text-sm text-slate-400">No Paperclip tasks visible in this staging organization. Customer service tasks in GHL are not included.</p>:!tasks.length?<p className="text-sm text-slate-400">No tasks match these filters.</p>:<div className="overflow-x-auto"><table className="w-full min-w-[550px] text-left text-sm"><thead className="text-xs text-slate-400"><tr>{["Task","Status","Priority","Owner"].map(t=><th className="py-2 pr-3" key={t}>{t}</th>)}</tr></thead><tbody>{tasks.map(t=><tr key={t.id} className="border-t border-slate-700"><td className="py-3 pr-3"><p className="text-xs text-blue-300">{t.identifier??""}</p>{t.title}</td><td className="pr-3">{t.status}</td><td className="pr-3">{t.priority}</td><td>{[t.assigneeAgentId?(data.agents.find(a=>a.id===t.assigneeAgentId)?.name??"Assigned agent"):null,t.assignedToHuman?"Human assignee":null].filter(Boolean).join(" / ")||"Unassigned"}</td></tr>)}</tbody></table></div>}
+    </Panel>
+    <Panel title="Assign demo task" subtitle="ELO-1 only · Approved staging worker · Parked in backlog, no execution request.">
+      <p className="text-sm text-slate-300 mb-3">Check the approved worker and current task ownership before assigning. The integration API identity is not an execution worker.</p>
+      <div className="flex flex-wrap gap-2"><button disabled={assigning} onClick={checkAssignment} className={`${buttonStyle} disabled:opacity-50`}>{assigning?"Checking assignment…":"Check assignment readiness"}</button>{assignment?.ready&&assignment.agent&&<button disabled={assigning} onClick={assignDemo} className={`${buttonStyle} disabled:opacity-50`}>Assign ELO-1 to {assignment.agent.name}</button>}</div>
+      {assignment&&<p role="status" className="mt-3 text-sm text-slate-300">{assignment.message}</p>}
+    </Panel>
+    <Panel title="Workstream boundaries" subtitle="Planned access model · not active routing or authorization."><div className="grid md:grid-cols-2 gap-3">{[{name:"Agency Growth & Sales",text:"Agency acquisition only; no client fulfillment records."},{name:"Client Fulfillment",text:"Paying-client delivery only; no agency sales records."}].map(w=><div key={w.name} className="rounded-xl border border-slate-700 p-4"><p className="font-medium">{w.name}</p><p className="text-xs text-slate-400 mt-2">{w.text}</p></div>)}</div><p className="text-xs text-amber-200 mt-3">Backend workstream authorization and task creation must be verified before enabling writes.</p></Panel>
+  </div>;
+}
+
 export default function Home(){
   const [page,setPage]=useState<Page>("Overview");const [sidebar,setSidebar]=useState(true);const [clients,setClients]=useState(initialClients);const [industry,setIndustry]=useState("All");const [tier,setTier]=useState("All");const [health,setHealth]=useState("All");const [query,setQuery]=useState("");const [sort,setSort]=useState("Risk");const [selected,setSelected]=useState<string|null>(null);const [knowledgeCheck,setKnowledgeCheck]=useState<ConnectionCheck>(initialCheck);const [paperclipCheck,setPaperclipCheck]=useState<ConnectionCheck>(initialCheck);
   const selectedClient=clients.find(c=>c.id===selected);const industries=[...new Set(clients.map(c=>c.industry))].sort();
@@ -151,7 +240,8 @@ export default function Home(){
     {page==="Automation Studio"&&<AutomationStudio clients={clients}/>}
     {page==="Integrations"&&<IntegrationRegistry knowledge={knowledgeCheck} paperclip={paperclipCheck} onKnowledge={setKnowledgeCheck} onPaperclip={setPaperclipCheck}/>}
     {page==="People"&&<Panel title="Account ownership" subtitle="Demo account managers"><Bars items={[...new Set(clients.map(c=>c.manager))].map(m=>({label:m,value:clients.filter(c=>c.manager===m).length}))} format={String}/></Panel>}
-    {page==="AI Agents"&&<Panel title="Agent directory" subtitle="Names and roles from the previously reviewed architecture; no live status."><div className="space-y-3">{["Javar · Lead agent","Javante · Video editor","Ads checker · Campaign review","Research · Research worker","Droid · Infrastructure mechanic"].map(a=><div key={a} className="flex justify-between border border-slate-700 rounded-lg p-3 text-sm"><span>{a}</span><span className="text-slate-400">Not connected</span></div>)}</div></Panel>}
+    {page==="Tasks & Workstreams"&&<TaskBoard/>}
+    {page==="AI Agents"&&<Workforce onCheck={setPaperclipCheck}/>}
     {page==="Settings"&&<Panel title="Development environment"><p className="text-sm text-slate-300">Local development prototype with server-side integration routes. No application login or production authorization has been implemented. Keep the server bound to localhost. Manual flags reset when the page reloads.</p></Panel>}
     {overview&&<div className="flex items-center gap-2 text-xs text-slate-500"><Database size={15}/> Business metrics remain demo data · see Integrations for live service checks.</div>}
     </div></main>
