@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import TaskBoard from "./task-board";
+import TrainingCenter from "./training-center";
+import CommunicationsCenter from "./communications-center";
 import { Activity, AlertTriangle, ArrowUpRight, BookOpen, BrainCircuit, Building2, CalendarDays, CheckCircle2, ChevronRight, CircleDollarSign, Database, LayoutDashboard, Menu, MessageSquare, Plug, Search, Users, Workflow, X, Bot, Settings, Layers, ChartNoAxesCombined, ShieldCheck } from "lucide-react";
 
 const tiers = [
@@ -21,7 +23,7 @@ const initialClients: Client[] = [
   {id:"demo-05",name:"Blue Ridge HVAC",industry:"HVAC",tier:"Growth",manager:"Manager B",mrr:999,spend:2400,attributedRevenue:9600,leads:83,bookings:26,targetRoas:3,daysSinceContact:4,overdueInvoice:false,manualFlag:false,trend:[42,53,61,69,75,83]},
   {id:"demo-06",name:"Northfield Electric",industry:"Electrical",tier:"Foundation",manager:"Manager C",mrr:249,spend:0,attributedRevenue:null,leads:18,bookings:4,targetRoas:3,daysSinceContact:6,overdueInvoice:false,manualFlag:true,trend:[12,15,13,20,19,18]},
 ];
-const navigation = [{name:"Overview",icon:LayoutDashboard},{name:"Clients",icon:Building2},{name:"Warning Center",icon:AlertTriangle},{name:"Service Tiers",icon:Layers},{name:"Knowledge Explorer",icon:Search},{name:"People",icon:Users},{name:"SOPs",icon:BookOpen},{name:"Automation Studio",icon:Workflow},{name:"Tasks & Workstreams",icon:Workflow},{name:"AI Agents",icon:Bot},{name:"Integrations",icon:Plug},{name:"Settings",icon:Settings}] as const;
+const navigation = [{name:"Overview",icon:LayoutDashboard},{name:"Clients",icon:Building2},{name:"Warning Center",icon:AlertTriangle},{name:"Service Tiers",icon:Layers},{name:"Knowledge Explorer",icon:Search},{name:"People",icon:Users},{name:"SOPs",icon:BookOpen},{name:"Automation Studio",icon:Workflow},{name:"Tasks & Workstreams",icon:Workflow},{name:"Inbox & Communications",icon:MessageSquare},{name:"Academy",icon:BookOpen},{name:"AI Agents",icon:Bot},{name:"Integrations",icon:Plug},{name:"Settings",icon:Settings}] as const;
 type Page = typeof navigation[number]["name"];
 type Health = "Healthy" | "Watch" | "At risk" | "Critical";
 const healthOrder: Record<Health,number> = {Healthy:0,Watch:1,"At risk":2,Critical:3};
@@ -241,6 +243,8 @@ export default function Home(){
     {page==="Integrations"&&<IntegrationRegistry knowledge={knowledgeCheck} paperclip={paperclipCheck} onKnowledge={setKnowledgeCheck} onPaperclip={setPaperclipCheck}/>}
     {page==="People"&&<Panel title="Account ownership" subtitle="Demo account managers"><Bars items={[...new Set(clients.map(c=>c.manager))].map(m=>({label:m,value:clients.filter(c=>c.manager===m).length}))} format={String}/></Panel>}
     {page==="Tasks & Workstreams"&&<TaskBoard/>}
+    {page==="Inbox & Communications"&&<CommunicationsCenter onOpenTasks={()=>navigate("Tasks & Workstreams")}/>}
+    {page==="Academy"&&<TrainingCenter/>}
     {page==="AI Agents"&&<Workforce onCheck={setPaperclipCheck}/>}
     {page==="Settings"&&<Panel title="Development environment"><p className="text-sm text-slate-300">Local development prototype with server-side integration routes. No application login or production authorization has been implemented. Keep the server bound to localhost. Manual flags reset when the page reloads.</p></Panel>}
     {overview&&<div className="flex items-center gap-2 text-xs text-slate-500"><Database size={15}/> Business metrics remain demo data · see Integrations for live service checks.</div>}
